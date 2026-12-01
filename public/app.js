@@ -66,6 +66,7 @@
     if (type === 'pagehide' || type === 'pageshow' || type === 'freeze' || type === 'resume' || type === 'beforeunload') return 'ev-page';
     if (/webglcontext|error|crash|oom/i.test(type)) return 'ev-bad';
     if (type === 'session-start' || type === 'previous-session') return 'ev-boot';
+    if (/^ar-|quick-look/.test(type)) return 'ev-ar';
     return '';
   }
   function renderEntry(e) {
@@ -165,8 +166,18 @@
     mv.setAttribute('auto-rotate', '');
     mv.setAttribute('shadow-intensity', '1');
     mv.setAttribute('alt', 'test model');
+    mv.setAttribute('ar', '');
+    mv.setAttribute('ar-modes', $('arModes').value);
+    if ($('iosSrc').value) mv.setAttribute('ios-src', $('iosSrc').value);
     var idx = viewers.length + 1;
-    mv.addEventListener('load', function () { log('mv-load', '#' + idx); });
+    mv.addEventListener('load', function () { log('mv-load', '#' + idx); updateAR(); });
+    mv.addEventListener('ar-status', function (e) {
+      log('ar-status', '#' + idx + ' ' + (e.detail && e.detail.status));
+    });
+    mv.addEventListener('ar-tracking', function (e) {
+      log('ar-tracking', '#' + idx + ' ' + (e.detail && e.detail.status));
+    });
+    mv.addEventListener('quick-look-button-tapped', function () { log('quick-look-button-tapped', '#' + idx); });
     mv.addEventListener('error', function (e) {
       var d = e.detail || {};
       log('mv-error', '#' + idx + ' type=' + (d.type || '') + ' ' + (d.sourceError ? (d.sourceError.message || d.sourceError.statusMessage || d.sourceError.type || String(d.sourceError)) : ''));
@@ -178,6 +189,29 @@
     viewers.push(mv);
     log('mv-added', '#' + idx);
     updateStats();
+  }
+
+  // ---------- AR ----------
+  function updateAR() {
+    var mv = viewers[0];
+    $('canAR').textContent = mv ? String(mv.canActivateAR) : '-';
+  }
+  function activateAR() {
+    var mv = viewers[0];
+    if (!mv) { log('ar-error', 'model-viewer がありません'); return; }
+    // ar-modes / ios-src の変更を反映
+    mv.setAttribute('ar-modes', $('arModes').value);
+    if ($('iosSrc').value) mv.setAttribute('ios-src', $('iosSrc').value); else mv.removeAttribute('ios-src');
+    log('action', 'activateAR() 呼び出し canActivateAR=' + mv.canActivateAR);
+    try {
+      var r = mv.activateAR();
+      if (r && r.then) {
+        r.then(function () { log('action', 'activateAR() resolved'); })
+         .catch(function (e) { log('ar-error', e && (e.message || e)); });
+      }
+    } catch (e) {
+      log('ar-error', e.message);
+    }
   }
 
   // ---------- crash triggers ----------
@@ -264,6 +298,8 @@
     if (!b) return;
     switch (b.dataset.act) {
       case 'add1': addViewer(); break;
+      case 'activateAR': activateAR(); break;
+      case 'activateARBomb': activateAR(); startLoop(gpuBomb, 'AR 起動後 GPU 圧迫'); break;
       case 'add10': for (var i = 0; i < 10; i++) addViewer(); break;
       case 'loseCtx': loseContexts(); break;
       case 'restoreCtx': restoreContexts(); break;

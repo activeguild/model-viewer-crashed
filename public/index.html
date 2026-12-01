@@ -22,8 +22,23 @@
     <div class="row">
       <label>モデル URL <input id="src" type="url" value="https://modelviewer.dev/shared-assets/models/Astronaut.glb"></label>
     </div>
+    <div class="row">
+      <label>iOS 用 USDZ (任意) <input id="iosSrc" type="url" value="https://modelviewer.dev/shared-assets/models/Astronaut.usdz"></label>
+    </div>
+    <div class="row">
+      <label>ar-modes <input id="arModes" type="text" value="webxr scene-viewer quick-look"></label>
+    </div>
     <div id="viewers"></div>
     <p class="muted">model-viewer 数: <span id="mvCount">0</span> / 捕捉した WebGL コンテキスト: <span id="ctxCount">0</span> / 確保メモリ(JS): <span id="memJs">0</span> MB / GPU テクスチャ: <span id="memGpu">0</span> MB</p>
+  </section>
+
+  <section class="card">
+    <h2>AR</h2>
+    <div class="buttons">
+      <button data-act="activateAR" class="primary">activateAR() を呼ぶ</button>
+      <button data-act="activateARBomb" class="danger">activateAR() → GPU 圧迫を連続実行</button>
+    </div>
+    <p class="muted">canActivateAR: <span id="canAR">-</span>。AR 起動時（Quick Look / Scene Viewer / WebXR）の <code>visibilitychange</code>・<code>ar-status</code> を記録します。</p>
   </section>
 
   <section class="card">

@@ -6,6 +6,8 @@
 ## できること
 
 - model-viewer の表示・追加（1 個 / 10 個）
+- AR 起動: `activateAR()` の呼び出し（`ar-modes` / `ios-src` を画面で変更可）、AR 起動後に GPU 圧迫を連続実行するボタン
+  - `ar-status` / `ar-tracking` / `quick-look-button-tapped` を記録
 - クラッシュ操作
   - `WEBGL_lose_context` による WebGL コンテキストの強制ロスト／復元
   - GPU メモリ圧迫（4096² RGBA テクスチャを 512MB ずつ確保、連続実行可）

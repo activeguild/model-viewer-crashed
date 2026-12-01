@@ -15,6 +15,7 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .sub, .muted { color: var(--muted); margin: 4px 0; }
 code { background: var(--border); padding: 0 4px; border-radius: 4px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.row + .row { margin-top: 6px; }
 .row label { display: flex; gap: 8px; align-items: center; }
 .row input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
 #viewers { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
@@ -22,6 +23,7 @@ code { background: var(--border); padding: 0 4px; border-radius: 4px; }
 #viewers model-viewer:first-child { grid-column: 1 / -1; height: 320px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 button { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; cursor: pointer; }
+button.primary { border-color: var(--vis); color: var(--vis); }
 button.warn { border-color: var(--warn); color: var(--warn); }
 button.danger { border-color: var(--bad); color: var(--bad); }
 .chk { display: flex; gap: 4px; align-items: center; color: var(--muted); }
@@ -36,6 +38,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 #log .ev-page .ty { color: var(--page); }
 #log .ev-bad .ty { color: var(--bad); }
 #log .ev-boot .ty { color: var(--boot); }
+#log .ev-ar .ty { color: var(--warn); }
 @media (max-width: 640px) {
   #log li { grid-template-columns: 84px 36px 1fr; }
   #log .vs { display: none; }
