@@ -1,0 +1,10 @@
+{
+  "name": "model-viewer-crashed",
+  "private": true,
+  "version": "1.0.0",
+  "description": "model-viewer がクラッシュしたときに visibilitychange が発生するか確認する検証アプリ",
+  "scripts": {
+    "dev": "npx --yes serve public",
+    "build": "echo static"
+  }
+}

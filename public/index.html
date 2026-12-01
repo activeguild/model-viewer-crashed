@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>model-viewer crash × visibilitychange</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- model-viewer より先に getContext をフックして WebGL コンテキストを捕捉する -->
+  <script src="hook.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>model-viewer crash × visibilitychange</h1>
+    <p class="sub">model-viewer をクラッシュさせたときに <code>visibilitychange</code> などのイベントが発火するかを記録します。ログは localStorage に保存されるので、タブがクラッシュ→再読み込みされても残ります。</p>
+  </header>
+
+  <section id="summary" class="card"></section>
+
+  <section class="card">
+    <h2>ビューア</h2>
+    <div class="row">
+      <label>モデル URL <input id="src" type="url" value="https://modelviewer.dev/shared-assets/models/Astronaut.glb"></label>
+    </div>
+    <div id="viewers"></div>
+    <p class="muted">model-viewer 数: <span id="mvCount">0</span> / 捕捉した WebGL コンテキスト: <span id="ctxCount">0</span> / 確保メモリ(JS): <span id="memJs">0</span> MB / GPU テクスチャ: <span id="memGpu">0</span> MB</p>
+  </section>
+
+  <section class="card">
+    <h2>クラッシュ操作</h2>
+    <div class="buttons">
+      <button data-act="add1">model-viewer を 1 つ追加</button>
+      <button data-act="add10">model-viewer を 10 個追加</button>
+      <button data-act="loseCtx" class="warn">WebGL コンテキストを強制ロスト</button>
+      <button data-act="restoreCtx">WebGL コンテキストを復元</button>
+      <button data-act="gpuBomb" class="danger">GPU メモリを圧迫 (+512MB テクスチャ)</button>
+      <button data-act="gpuBombLoop" class="danger">GPU メモリを限界まで圧迫 (連続)</button>
+      <button data-act="jsBomb" class="danger">JS ヒープを圧迫 (+256MB)</button>
+      <button data-act="jsBombLoop" class="danger">JS ヒープを限界まで圧迫 (連続)</button>
+      <button data-act="stop">連続圧迫を停止</button>
+    </div>
+    <p class="muted">iOS Safari では WebContent プロセスがクラッシュすると自動で再読み込みされます。再読み込み後に「前回セッション」のログを確認してください。</p>
+  </section>
+
+  <section class="card">
+    <div class="logHead">
+      <h2>イベントログ</h2>
+      <div class="buttons">
+        <label class="chk"><input type="checkbox" id="onlyKey" checked> 主要イベントのみ</label>
+        <button data-act="copy">コピー</button>
+        <button data-act="clear">ログ消去</button>
+      </div>
+    </div>
+    <ol id="log"></ol>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
