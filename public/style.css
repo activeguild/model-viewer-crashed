@@ -49,3 +49,13 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; white-space: nowrap; }
 .curRow { background: color-mix(in srgb, var(--vis) 10%, transparent); }
 .y { color: var(--boot); } .n { color: var(--muted); } .bad { color: var(--bad); } .cur { color: var(--vis); }
+h3 { font-size: 14px; margin: 12px 0 4px; }
+.arState { margin-top: 12px; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; font-weight: 600; font-family: ui-monospace, Menlo, monospace; }
+.arHistory { list-style: none; padding: 0; margin: 0; font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.arHistory li { border-bottom: 1px solid var(--border); padding: 2px 0; word-break: break-all; }
+.arHistory .t { color: var(--muted); }
+.st-not-presenting { color: var(--muted); }
+.st-session-started { color: var(--vis); }
+.st-object-placed { color: var(--boot); }
+.st-failed { color: var(--bad); }

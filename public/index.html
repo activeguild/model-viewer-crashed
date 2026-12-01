@@ -38,6 +38,9 @@
       <button data-act="activateAR" class="primary">activateAR() を呼ぶ</button>
       <button data-act="activateARBomb" class="danger">activateAR() → GPU 圧迫を連続実行</button>
     </div>
+    <div class="arState">現在の ar-status (#1): <span id="arStatus" class="badge">not-presenting</span></div>
+    <h3>ar-status の変化</h3>
+    <ol id="arHistory" class="arHistory"></ol>
     <p class="muted">canActivateAR: <span id="canAR">-</span>。AR 起動時（Android: Scene Viewer / iOS: Quick Look）の <code>visibilitychange</code>・<code>ar-status</code> を記録します。</p>
   </section>
 

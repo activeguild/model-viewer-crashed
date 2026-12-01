@@ -66,7 +66,7 @@
     if (type === 'pagehide' || type === 'pageshow' || type === 'freeze' || type === 'resume' || type === 'beforeunload') return 'ev-page';
     if (/webglcontext|error|crash|oom/i.test(type)) return 'ev-bad';
     if (type === 'session-start' || type === 'previous-session') return 'ev-boot';
-    if (/^ar-|quick-look/.test(type)) return 'ev-ar';
+    if (/^ar-|quick-look|hashchange/.test(type)) return 'ev-ar';
     return '';
   }
   function renderEntry(e) {
@@ -87,6 +87,11 @@
     logs.forEach(renderEntry);
   }
 
+  function arCell(f) {
+    var out = ['session-started', 'object-placed', 'not-presenting', 'failed'].filter(function (k) { return f['ar:' + k]; })
+      .map(function (k) { return '<span class="st-' + k + '">' + k + '×' + f['ar:' + k] + '</span>'; });
+    return out.length ? out.join('<br>') : '<span class="n">—</span>';
+  }
   function renderSummary() {
     var ids = Object.keys(sessions).sort(function (a, b) { return sessions[b].start - sessions[a].start; }).slice(0, 6);
     var yes = function (n) { return n ? '<b class="y">✔ ' + n + '</b>' : '<span class="n">—</span>'; };
@@ -99,6 +104,7 @@
         '<td>' + k.slice(-4) + '</td>' +
         '<td>' + new Date(s.start).toLocaleTimeString() + '<br><small>' + s.navType + '</small></td>' +
         '<td>' + new Date(s.lastBeat).toLocaleTimeString() + '</td>' +
+        '<td>' + arCell(f) + '</td>' +
         '<td>' + yes(f['webglcontextlost']) + '</td>' +
         '<td>' + yes(f['mv-error']) + '</td>' +
         '<td>' + yes(f['visibility:hidden']) + '</td>' +
@@ -110,7 +116,7 @@
     }).join('');
     $('summary').innerHTML =
       '<h2>セッション別サマリ</h2>' +
-      '<div class="tblWrap"><table><thead><tr><th>ID</th><th>開始</th><th>最終生存</th><th>contextlost</th><th>mv error</th><th>visible→hidden</th><th>hidden→visible</th><th>blur</th><th>focus</th><th>pagehide</th><th>終了状態</th></tr></thead>' +
+      '<div class="tblWrap"><table><thead><tr><th>ID</th><th>開始</th><th>最終生存</th><th>ar-status</th><th>contextlost</th><th>mv error</th><th>visible→hidden</th><th>hidden→visible</th><th>blur</th><th>focus</th><th>pagehide</th><th>終了状態</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
       '<p class="muted">「異常終了の可能性」= pagehide が記録されずにセッションが終わった（タブのクラッシュ／強制終了の疑い）。visible→hidden が ✔ ならクラッシュ前に visibilitychange が発火、hidden→visible / focus は AR (Scene Viewer) から戻ったときなどに記録されます。</p>';
   }
@@ -128,6 +134,7 @@
       ' visible→hidden=' + (pf['visibility:hidden'] ? 'あり' : 'なし') +
       ' hidden→visible=' + (pf['visibility:hidden->visible'] ? 'あり' : 'なし') +
       ' focus=' + (pf.focus || 0) +
+      ' ar-status=[' + ['session-started', 'object-placed', 'not-presenting', 'failed'].filter(function (k) { return pf['ar:' + k]; }).map(function (k) { return k + '×' + pf['ar:' + k]; }).join(',') + ']' +
       ' contextlost=' + (pf.webglcontextlost || 0) +
       ' 最終生存からの経過=' + Math.round((Date.now() - p.lastBeat) / 1000) + 's');
   }
@@ -156,8 +163,9 @@
       }
     }
     lastVis = now;
-    log('visibilitychange', detail);
+    log('visibilitychange', detail + sinceAR());
   });
+  window.addEventListener('hashchange', function () { log('hashchange', location.hash + sinceAR()); });
   window.addEventListener('pagehide', function (e) { log('pagehide', 'persisted=' + e.persisted); });
   window.addEventListener('pageshow', function (e) { log('pageshow', 'persisted=' + e.persisted); });
   window.addEventListener('beforeunload', function () { log('beforeunload', ''); });
@@ -167,11 +175,11 @@
     var t = performance.now(), parts = ['hasFocus=' + document.hasFocus()];
     if (lastBlurAt != null) parts.push('blur から ' + Math.round(t - lastBlurAt) + 'ms');
     if (lastVisibleAt != null) parts.push('visible から ' + Math.round(t - lastVisibleAt) + 'ms');
-    log('focus', parts.join(' / '));
+    log('focus', parts.join(' / ') + sinceAR());
   });
   window.addEventListener('blur', function () {
     lastBlurAt = performance.now();
-    log('blur', 'hasFocus=' + document.hasFocus());
+    log('blur', 'hasFocus=' + document.hasFocus() + sinceAR());
   });
   window.addEventListener('error', function (e) { log('window-error', e.message); });
   window.addEventListener('unhandledrejection', function (e) { log('unhandledrejection', e.reason && (e.reason.message || e.reason)); });
@@ -196,7 +204,7 @@
     var idx = viewers.length + 1;
     mv.addEventListener('load', function () { log('mv-load', '#' + idx); updateAR(); });
     mv.addEventListener('ar-status', function (e) {
-      log('ar-status', '#' + idx + ' ' + (e.detail && e.detail.status));
+      onArStatus(idx, e.detail && e.detail.status);
     });
     mv.addEventListener('ar-tracking', function (e) {
       log('ar-tracking', '#' + idx + ' ' + (e.detail && e.detail.status));
@@ -220,13 +228,41 @@
     var mv = viewers[0];
     $('canAR').textContent = mv ? String(mv.canActivateAR) : '-';
   }
+  var arStatus = {};          // viewer idx -> 現在の ar-status
+  var arActivatedAt = null;   // 最後に activateAR() を呼んだ時刻 (performance.now)
+  var arHistory = [];
+  function sinceAR() {
+    return arActivatedAt == null ? '' : ' [activateAR から ' + Math.round(performance.now() - arActivatedAt) + 'ms]';
+  }
+  function onArStatus(idx, status) {
+    var prev = arStatus[idx] || 'not-presenting';
+    arStatus[idx] = status;
+    sessions[sid].flags['ar:' + status] = (sessions[sid].flags['ar:' + status] || 0) + 1;
+    var el = arActivatedAt == null ? null : Math.round(performance.now() - arActivatedAt);
+    arHistory.unshift({ t: Date.now(), idx: idx, from: prev, to: status, el: el, vis: document.visibilityState, focus: document.hasFocus() });
+    log('ar-status', '#' + idx + ' ' + prev + ' → ' + status + sinceAR());
+    renderAr();
+  }
+  function renderAr() {
+    var cur = arStatus[1] || 'not-presenting';
+    var badge = $('arStatus');
+    badge.textContent = cur;
+    badge.className = 'badge st-' + cur;
+    $('arHistory').innerHTML = arHistory.slice(0, 20).map(function (h) {
+      return '<li><span class="t">' + fmt(h.t) + '</span> #' + h.idx + ' <b>' + h.from + ' → <span class="st-' + h.to + '">' + h.to + '</span></b>' +
+        (h.el == null ? '' : ' <span class="muted">activateAR から ' + h.el + 'ms</span>') +
+        ' <span class="muted">(' + h.vis + ', hasFocus=' + h.focus + ')</span></li>';
+    }).join('') || '<li class="muted">まだ変化はありません</li>';
+  }
+
   function activateAR() {
     var mv = viewers[0];
     if (!mv) { log('ar-error', 'model-viewer がありません'); return; }
     // ar-modes / ios-src の変更を反映
     mv.setAttribute('ar-modes', $('arModes').value);
     if ($('iosSrc').value) mv.setAttribute('ios-src', $('iosSrc').value); else mv.removeAttribute('ios-src');
-    log('action', 'activateAR() 呼び出し canActivateAR=' + mv.canActivateAR);
+    arActivatedAt = performance.now();
+    log('action', 'activateAR() 呼び出し canActivateAR=' + mv.canActivateAR + ' 現在の ar-status=' + (arStatus[1] || 'not-presenting'));
     try {
       var r = mv.activateAR();
       if (r && r.then) {
@@ -351,6 +387,7 @@
   });
   $('onlyKey').addEventListener('change', renderAll);
 
+  renderAr();
   customElements.whenDefined('model-viewer').then(function () {
     log('mv-defined', 'model-viewer 読み込み完了');
     addViewer();
