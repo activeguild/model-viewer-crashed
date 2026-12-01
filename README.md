@@ -12,8 +12,8 @@
   - `WEBGL_lose_context` による WebGL コンテキストの強制ロスト／復元
   - GPU メモリ圧迫（4096² RGBA テクスチャを 512MB ずつ確保、連続実行可）
   - JS ヒープ圧迫（256MB ずつ確保、連続実行可）
-- イベント記録: `visibilitychange` / `pagehide` / `pageshow` / `beforeunload` / `freeze` / `resume` /
-  `focus` / `blur` / `webglcontextlost` / `webglcontextrestored` / model-viewer の `load`・`error` / `window.onerror`
+- イベント記録: `visibilitychange`（visible→hidden / hidden→visible と hidden だった時間）、`focus`・`blur`（blur / visible からの経過時間） / `pagehide` / `pageshow` / `beforeunload` / `freeze` / `resume` /
+  `webglcontextlost` / `webglcontextrestored` / model-viewer の `load`・`error` / `window.onerror`
 - ログは各イベント発生時に **同期的に localStorage へ保存** するため、タブがクラッシュして再読み込みされても残ります。
 - セッション別サマリで「pagehide なしで終わった（＝異常終了の疑い）セッション」と、その中で
   `visibilitychange → hidden` が発火していたかを確認できます。

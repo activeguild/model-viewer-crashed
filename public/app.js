@@ -4,7 +4,7 @@
   var LOG_KEY = 'mvc-log';
   var SES_KEY = 'mvc-sessions';
   var MAX_LOG = 3000;
-  var MINOR = { focus: 1, blur: 1, 'webgl-context-created': 1, 'model-progress': 1 };
+  var MINOR = { 'webgl-context-created': 1, 'model-progress': 1 };
 
   var sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   var $ = function (id) { return document.getElementById(id); };
@@ -62,7 +62,7 @@
     return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + pad(d.getMilliseconds(), 3);
   }
   function cls(type) {
-    if (type === 'visibilitychange') return 'ev-vis';
+    if (type === 'visibilitychange' || type === 'focus' || type === 'blur') return 'ev-vis';
     if (type === 'pagehide' || type === 'pageshow' || type === 'freeze' || type === 'resume' || type === 'beforeunload') return 'ev-page';
     if (/webglcontext|error|crash|oom/i.test(type)) return 'ev-bad';
     if (type === 'session-start' || type === 'previous-session') return 'ev-boot';
@@ -102,14 +102,17 @@
         '<td>' + yes(f['webglcontextlost']) + '</td>' +
         '<td>' + yes(f['mv-error']) + '</td>' +
         '<td>' + yes(f['visibility:hidden']) + '</td>' +
+        '<td>' + yes(f['visibility:hidden->visible']) + '</td>' +
+        '<td>' + yes(f['blur']) + '</td>' +
+        '<td>' + yes(f['focus']) + '</td>' +
         '<td>' + yes(f['pagehide']) + '</td>' +
         '<td>' + ended + '</td></tr>';
     }).join('');
     $('summary').innerHTML =
       '<h2>セッション別サマリ</h2>' +
-      '<div class="tblWrap"><table><thead><tr><th>ID</th><th>開始</th><th>最終生存</th><th>contextlost</th><th>mv error</th><th>visibility→hidden</th><th>pagehide</th><th>終了状態</th></tr></thead>' +
+      '<div class="tblWrap"><table><thead><tr><th>ID</th><th>開始</th><th>最終生存</th><th>contextlost</th><th>mv error</th><th>visible→hidden</th><th>hidden→visible</th><th>blur</th><th>focus</th><th>pagehide</th><th>終了状態</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
-      '<p class="muted">「異常終了の可能性」= pagehide が記録されずにセッションが終わった（タブのクラッシュ／強制終了の疑い）。その行で visibility→hidden が ✔ ならクラッシュ前に visibilitychange が発火しています。</p>';
+      '<p class="muted">「異常終了の可能性」= pagehide が記録されずにセッションが終わった（タブのクラッシュ／強制終了の疑い）。visible→hidden が ✔ ならクラッシュ前に visibilitychange が発火、hidden→visible / focus は AR (Scene Viewer) から戻ったときなどに記録されます。</p>';
   }
 
   // ---------- boot ----------
@@ -122,7 +125,9 @@
     log('previous-session',
       'id=' + prevIds[0].slice(-4) +
       ' pagehide=' + (pf.pagehide ? 'あり' : 'なし') +
-      ' visibility→hidden=' + (pf['visibility:hidden'] ? 'あり' : 'なし') +
+      ' visible→hidden=' + (pf['visibility:hidden'] ? 'あり' : 'なし') +
+      ' hidden→visible=' + (pf['visibility:hidden->visible'] ? 'あり' : 'なし') +
+      ' focus=' + (pf.focus || 0) +
       ' contextlost=' + (pf.webglcontextlost || 0) +
       ' 最終生存からの経過=' + Math.round((Date.now() - p.lastBeat) / 1000) + 's');
   }
@@ -134,21 +139,40 @@
   }, 1000);
 
   // ---------- page lifecycle events ----------
+  var lastVis = document.visibilityState;
+  var lastHiddenAt = null, lastVisibleAt = null, lastBlurAt = null;
+  function bump(key) { var f = sessions[sid].flags; f[key] = (f[key] || 0) + 1; }
   document.addEventListener('visibilitychange', function () {
-    log('visibilitychange', document.visibilityState);
-    var s = sessions[sid];
-    var key = 'visibility:' + document.visibilityState;
-    s.flags[key] = (s.flags[key] || 0) + 1;
-    save(SES_KEY, sessions);
-    renderSummary();
+    var now = document.visibilityState;
+    var detail = lastVis + '→' + now;
+    bump('visibility:' + now);
+    if (now === 'hidden') {
+      lastHiddenAt = performance.now();
+    } else if (now === 'visible') {
+      lastVisibleAt = performance.now();
+      if (lastVis === 'hidden') {
+        bump('visibility:hidden->visible');
+        if (lastHiddenAt != null) detail += ' (hidden だった時間 ' + Math.round(lastVisibleAt - lastHiddenAt) + 'ms)';
+      }
+    }
+    lastVis = now;
+    log('visibilitychange', detail);
   });
   window.addEventListener('pagehide', function (e) { log('pagehide', 'persisted=' + e.persisted); });
   window.addEventListener('pageshow', function (e) { log('pageshow', 'persisted=' + e.persisted); });
   window.addEventListener('beforeunload', function () { log('beforeunload', ''); });
   document.addEventListener('freeze', function () { log('freeze', ''); });
   document.addEventListener('resume', function () { log('resume', ''); });
-  window.addEventListener('focus', function () { log('focus', ''); });
-  window.addEventListener('blur', function () { log('blur', ''); });
+  window.addEventListener('focus', function () {
+    var t = performance.now(), parts = ['hasFocus=' + document.hasFocus()];
+    if (lastBlurAt != null) parts.push('blur から ' + Math.round(t - lastBlurAt) + 'ms');
+    if (lastVisibleAt != null) parts.push('visible から ' + Math.round(t - lastVisibleAt) + 'ms');
+    log('focus', parts.join(' / '));
+  });
+  window.addEventListener('blur', function () {
+    lastBlurAt = performance.now();
+    log('blur', 'hasFocus=' + document.hasFocus());
+  });
   window.addEventListener('error', function (e) { log('window-error', e.message); });
   window.addEventListener('unhandledrejection', function (e) { log('unhandledrejection', e.reason && (e.reason.message || e.reason)); });
 
